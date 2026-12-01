@@ -393,6 +393,52 @@ select {
   font-size: 0.9rem;
 }
 
+/* 封存窗口对读 */
+.settle-window {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+}
+
+.settle-window.stale {
+  border-left-color: var(--warn);
+}
+
+.settle-window h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.settle-window dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+}
+
+.settle-window dt {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.settle-window dd {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.settle-window.stale dd {
+  color: var(--warn);
+}
+
+.settle-window .muted {
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
 /* 日历 */
 .period-timeline {
   display: flex;
@@ -417,6 +463,22 @@ select {
 
 .period-chip .gate.open {
   color: var(--warn);
+}
+
+.period-chip .seal-state,
+.period-chip .sync-state {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.period-chip .seal-state.pending_seal,
+.period-chip .sync-state.stale {
+  color: var(--warn);
+}
+
+.period-chip .seal-state.sealed,
+.period-chip .sync-state.ok {
+  color: var(--accent);
 }
 
 .day-card {
@@ -497,6 +559,18 @@ select {
   margin-left: 0.5rem;
   color: var(--accent);
   font-size: 0.78rem;
+}
+
+.audit-feed li.deny span {
+  color: var(--warn);
+}
+
+.audit-feed code.detail {
+  display: block;
+  margin: 0.2rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  word-break: break-all;
 }
 
 /* 反馈 */

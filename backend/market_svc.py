@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from auth import AuthHeader, require_trader_or_dispatcher, require_user
-from db import connect, now_iso, write_audit
+from db import connect, now_iso, settlement_window, write_audit
 
 router = APIRouter(tags=["market"])
 
@@ -26,6 +26,23 @@ def market_days(authorization: AuthHeader):
             "SELECT * FROM market_days ORDER BY trade_date DESC"
         ).fetchall()
     return {"items": [dict(r) for r in rows]}
+
+
+@router.get("/api/market/windows")
+def settlement_windows(authorization: AuthHeader, trade_date: str | None = None):
+    """按交易日批量读封存窗口：封存戳与正式区电量同窗对照。"""
+    require_user(authorization)
+    with connect() as conn:
+        sql = """SELECT dp.id FROM delivery_periods dp
+                 JOIN market_days md ON md.id=dp.market_day_id"""
+        params: tuple = ()
+        if trade_date:
+            sql += " WHERE md.trade_date=?"
+            params = (trade_date,)
+        sql += " ORDER BY md.trade_date, dp.hour_start"
+        ids = [r["id"] for r in conn.execute(sql, params).fetchall()]
+        windows = [settlement_window(conn, pid) for pid in ids]
+    return {"items": windows, "trade_date": trade_date}
 
 
 @router.get("/api/market/periods")
@@ -146,10 +163,13 @@ def period_dashboard(period_id: int, authorization: AuthHeader):
                WHERE period_id=? AND entry_kind='formal'""",
             (period_id,),
         ).fetchone()["s"]
+        window = settlement_window(conn, period_id)
+
     return {
         "period": dict(per),
         "gate_state": gate["state"] if gate else "open",
         "congestion_locked": bool(lock and lock["locked"]),
         "latest_snapshot": dict(snap) if snap else None,
         "formal_settlement_mwh": formal_sum,
+        "settlement_window": window,
     }

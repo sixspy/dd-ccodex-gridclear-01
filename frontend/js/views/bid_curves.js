@@ -2,6 +2,10 @@ export const bidCurvesView = `
 <section class="view bid-curves" v-if="tab===1">
   <header class="view-head"><h2>申报曲线</h2><p class="muted">机组分段报价与量价叠加</p></header>
   <select v-model.number="selectedPeriod" @change="loadBids"><option v-for="p in periods" :key="p.id" :value="p.id">{{p.period_code}}</option></select>
+  <p class="muted bid-window-note" v-if="windowFor(selectedPeriod).governing_status">
+    治权快照 {{ windowFor(selectedPeriod).governing_snapshot_id }} · {{ windowFor(selectedPeriod).governing_status }}
+    · {{ windowFor(selectedPeriod).in_sync ? '已同窗结算' : '未同窗，申报仅供试算' }}
+  </p>
   <div class="bid-grid">
     <article v-for="g in bidGroups" :key="g.unit" class="bid-card">
       <h3>{{ g.unit }} <span class="fuel">{{ g.fuel }}</span></h3>

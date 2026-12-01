@@ -9,6 +9,12 @@ export const calendarView = `
       <span>{{ p.hour_start }}–{{ p.hour_end }}</span>
       <span class="demand">{{ p.demand_mwh }} MWh</span>
       <span class="gate" :class="p.gate_state">{{ p.gate_state }}</span>
+      <span class="seal-state" :class="windowFor(p.id).governing_status || 'none'">
+        快照 {{ windowFor(p.id).governing_status || '无' }}
+      </span>
+      <span class="sync-state" :class="windowFor(p.id).in_sync ? 'ok' : 'stale'">
+        {{ windowFor(p.id).in_sync ? '同窗一致' : '未同窗' }}
+      </span>
     </div>
   </div>
 </section>`;

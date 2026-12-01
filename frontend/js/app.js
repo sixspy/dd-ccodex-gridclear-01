@@ -98,9 +98,11 @@ createApp({
     const congestionRows = ref([]);
     const imbalanceRows = ref([]);
     const marketDays = ref([]);
+    const windowRows = ref([]);
     const units = ref([]);
     const participantRows = ref([]);
     const auditRows = ref([]);
+    const auditFilter = ref("");
     const stubErr = ref("");
     const bidForm = ref({
       unit_code: "U-GAS-04",
@@ -116,15 +118,44 @@ createApp({
     const boardKpis = computed(() => {
       if (!board.value) return [];
       const snap = board.value.latest_snapshot;
+      const win = board.value.settlement_window || {};
       return [
         { label: "申报闸", value: board.value.gate_state === "closed" ? "已关闸" : "开放" },
         { label: "边际电价", value: snap ? snap.marginal_price : "—" },
         { label: "出清量 MWh", value: snap ? snap.total_cleared_mwh : "—" },
         { label: "快照状态", value: snap ? snap.snapshot_status : "无" },
-        { label: "正式结算", value: board.value.formal_settlement_mwh + " MWh" },
+        {
+          label: "本窗正式电量",
+          value: (win.formal_mwh_this_window ?? 0) + " MWh",
+        },
+        {
+          label: "账实同步",
+          value: win.in_sync ? "同窗一致" : "未同窗",
+        },
         { label: "阻塞锁", value: board.value.congestion_locked ? "已锁定" : "未锁定" },
       ];
     });
+
+    const formalWindowBlocked = computed(() => {
+      const win = board.value && board.value.settlement_window;
+      if (!win) return false;
+      return win.governing_status !== "sealed" || (win.stale_formal_mwh || 0) > 0;
+    });
+
+    const visibleAuditRows = computed(() =>
+      auditFilter.value
+        ? auditRows.value.filter((a) => a.action === auditFilter.value)
+        : auditRows.value
+    );
+
+    function windowFor(periodId) {
+      return (
+        windowRows.value.find((w) => w.period_id === periodId) || {
+          governing_status: null,
+          in_sync: false,
+        }
+      );
+    }
 
     const meritPolyline = computed(() => {
       if (!bids.value.length) return "";
@@ -249,6 +280,7 @@ createApp({
     }
     async function loadCalendar() {
       marketDays.value = (await api.days()).items;
+      windowRows.value = (await api.windows()).items;
     }
     async function loadUnits() {
       units.value = (await api.units()).items;
@@ -308,6 +340,8 @@ createApp({
         await loadPeriodBoard();
       } catch (e) {
         flashErr(e);
+        await loadLedger();
+        await loadPeriodBoard();
       }
     }
     async function doPromote() {
@@ -315,6 +349,7 @@ createApp({
         await api.post("/api/settlements/promote", { period_id: selectedPeriod.value });
         flashOk("草案已升正");
         await loadLedger();
+        await loadPeriodBoard();
       } catch (e) {
         flashErr(e);
       }
@@ -399,13 +434,18 @@ createApp({
       formalCount,
       draftCount,
       totalEnergy,
+      formalWindowBlocked,
       congestionRows,
       imbalanceRows,
       imbForm,
       marketDays,
+      windowRows,
+      windowFor,
       units,
       participantRows,
       auditRows,
+      auditFilter,
+      visibleAuditRows,
       stubErr,
       canDispatch,
       canTrade,

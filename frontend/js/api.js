@@ -33,6 +33,7 @@ export function createApi(tokenRef) {
       request("/api/login", { method: "POST", body: { username, password } }),
     periods: () => request("/api/market/periods"),
     days: () => request("/api/market/days"),
+    windows: () => request("/api/market/windows"),
     units: () => request("/api/market/units"),
     participants: () => request("/api/market/participants"),
     bids: (periodId) => request(`/api/market/bids/${periodId}`),

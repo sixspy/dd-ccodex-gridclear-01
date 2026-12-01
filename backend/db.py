@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ from models import PRODUCT, SKELETON, STUB_MODULES, TABLES
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-DB_PATH = DATA / "gridclear.db"
+DB_PATH = Path(os.environ.get("GRIDCLEAR_DB", DATA / "gridclear.db"))
 FIXTURES = ROOT / "fixtures"
 FRONTEND = ROOT / "frontend"
 
@@ -20,6 +21,8 @@ PRODUCT_META: dict[str, Any] = {
     "tables": TABLES,
     "stubs": STUB_MODULES,
 }
+
+SNAPSHOT_SETTLE_LOCK = "快照结算互斥"
 
 
 def connect() -> sqlite3.Connection:
@@ -445,3 +448,31 @@ def congestion_is_locked(conn: sqlite3.Connection, period_id: int) -> bool:
         "SELECT locked FROM congestion_locks WHERE period_id=?", (period_id,)
     ).fetchone()
     return bool(row and row["locked"] == 1)
+
+
+def settlement_window(conn: sqlite3.Connection, period_id: int) -> dict[str, Any]:
+    """封存戳与结算电量同窗对照：治权快照 + 正式区按快照分组读数。"""
+    snap = latest_snapshot_for_period(conn, period_id)
+    rows = conn.execute(
+        """SELECT snapshot_id, COALESCE(SUM(energy_mwh),0) mwh, COUNT(*) rows
+           FROM settlement_entries
+           WHERE period_id=? AND entry_kind='formal'
+           GROUP BY snapshot_id""",
+        (period_id,),
+    ).fetchall()
+    governing_id = snap["id"] if snap else None
+    current = next((r for r in rows if r["snapshot_id"] == governing_id), None)
+    stale_mwh = round(
+        sum(float(r["mwh"]) for r in rows if r["snapshot_id"] != governing_id), 2
+    )
+    sealed = bool(snap and snap["snapshot_status"] == "sealed")
+    return {
+        "period_id": period_id,
+        "governing_snapshot_id": governing_id,
+        "governing_status": snap["snapshot_status"] if snap else None,
+        "sealed_at": snap["sealed_at"] if snap else None,
+        "sealed_by": snap["sealed_by"] if snap else None,
+        "formal_mwh_this_window": round(float(current["mwh"]), 2) if current else 0.0,
+        "stale_formal_mwh": stale_mwh,
+        "in_sync": bool(sealed and current and stale_mwh == 0),
+    }

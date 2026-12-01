@@ -13,6 +13,18 @@ export const clearingBoardView = `
   <div class="kpi-grid" v-if="board">
     <motion-card v-for="k in boardKpis" :key="k.label" :label="k.label" :value="k.value"/>
   </div>
+  <div class="settle-window" v-if="board && board.settlement_window" :class="{ stale: !board.settlement_window.in_sync }">
+    <h3>封存窗口对读</h3>
+    <dl>
+      <div><dt>治权快照</dt><dd>{{ board.settlement_window.governing_snapshot_id ?? '无' }}</dd></div>
+      <div><dt>快照状态</dt><dd>{{ board.settlement_window.governing_status ?? '无' }}</dd></div>
+      <div><dt>封存时刻</dt><dd>{{ board.settlement_window.sealed_at ?? '未封存' }}</dd></div>
+      <div><dt>本窗口正式电量</dt><dd class="num">{{ board.settlement_window.formal_mwh_this_window }} MWh</dd></div>
+      <div><dt>陈旧窗口电量</dt><dd class="num">{{ board.settlement_window.stale_formal_mwh }} MWh</dd></div>
+      <div><dt>账实同步</dt><dd>{{ board.settlement_window.in_sync ? '同窗一致' : '未同窗，禁签收' }}</dd></div>
+    </dl>
+    <p class="muted" v-if="!board.settlement_window.in_sync">值班不得借角标代签收：草稿窗口的正式电量须以结算册正式区为准。</p>
+  </div>
   <svg class="merit-svg" viewBox="0 0 480 200" v-if="meritPolyline">
     <polyline :points="meritPolyline" fill="none" stroke="#48f2b5" stroke-width="2"/>
   </svg>
